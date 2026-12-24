@@ -20,8 +20,20 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Read and validate the public profile
-        run: python3 scripts/scholar.py > "$RUNNER_TEMP/scholar.json"
+        id: profile
+        shell: bash
+        run: |
+          if python3 scripts/scholar.py > "$RUNNER_TEMP/scholar.json"; then
+            echo "fresh=true" >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [ "$result" -ne 75 ]; then exit "$result"; fi
+            message="No update. Google Scholar denied or rate-limited the request. The previous counts and date are unchanged."
+            echo "::warning::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Publish only the validated snapshot on the data branch
+        if: steps.profile.outputs.fresh == 'true'
         shell: bash
         run: |
           set -euo pipefail

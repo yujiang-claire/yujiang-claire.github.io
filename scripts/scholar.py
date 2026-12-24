@@ -75,7 +75,15 @@ def parse(html):
 if __name__ == "__main__":
     url = f"https://scholar.google.com/citations?user={PROFILE}&hl=en"
     try:
-        html = subprocess.check_output(["curl", "-fsSL", "--max-time", "30", url])
+        response = subprocess.check_output(
+            ["curl", "-sSL", "--max-time", "30", "--write-out", "%{http_code}", url]
+        )
+        html, status = response[:-3], response[-3:].decode("ascii")
+        if status in ("403", "429"):
+            print(f"Scholar refused this request (HTTP {status}).", file=sys.stderr)
+            sys.exit(75)
+        if status != "200":
+            raise ValueError(f"Scholar returned HTTP {status}")
         stats = parse(html.decode("utf-8", errors="replace"))
     except (ValueError, KeyError, subprocess.CalledProcessError) as error:
         sys.exit(f"Cannot refresh Scholar statistics: {error}")
